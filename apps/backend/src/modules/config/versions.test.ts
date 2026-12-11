@@ -30,7 +30,7 @@ describe('node version choices', () => {
 
 	it('labels every dropdown entry from the release list', () => {
 		const labels = settingsMetadata.version.options.map((o) => o.label)
-		assert.deepEqual(labels, ['Latest (Zebra 7.3.0)', 'Zebra 7.1.0', 'Latest (Zakura 1.9.1)', 'Zakura 1.9.0'])
+		assert.deepEqual(labels, ['Latest (Zebra 7.3.0)', 'Zebra 7.1.0', 'Latest (Zakura 1.9.3)', 'Zakura 1.9.1'])
 	})
 
 	it('defaults to Latest Zebra', () => {
