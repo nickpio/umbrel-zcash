@@ -6,8 +6,8 @@ export type NodeImplementation = 'zebra' | 'zakura'
 // entry; the second is offered as a pinned preset so users can roll back one release.
 // The Dockerfile must ship a binary for every entry listed here.
 export const NODE_RELEASES = {
-	zebra: ['zebra-v7.3.0', 'zebra-v7.1.0'],
-	zakura: ['zakura-v1.9.1', 'zakura-v1.9.0'],
+	zebra: ['zebra-v8.0.1', 'zebra-v7.3.0'],
+	zakura: ['zakura-v1.10.0', 'zakura-v1.9.1'],
 } as const satisfies Record<NodeImplementation, readonly [string, string]>
 
 export const AVAILABLE_BITCOIN_CORE_VERSIONS = [...NODE_RELEASES.zebra, ...NODE_RELEASES.zakura] as const

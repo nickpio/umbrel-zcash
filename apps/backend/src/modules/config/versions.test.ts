@@ -30,7 +30,7 @@ describe('node version choices', () => {
 
 	it('labels every dropdown entry from the release list', () => {
 		const labels = settingsMetadata.version.options.map((o) => o.label)
-		assert.deepEqual(labels, ['Latest (Zebra 7.3.0)', 'Zebra 7.1.0', 'Latest (Zakura 1.9.1)', 'Zakura 1.9.0'])
+		assert.deepEqual(labels, ['Latest (Zebra 8.0.1)', 'Zebra 7.3.0', 'Latest (Zakura 1.10.0)', 'Zakura 1.9.1'])
 	})
 
 	it('defaults to Latest Zebra', () => {
@@ -50,7 +50,7 @@ describe('normalizeSelectedVersion', () => {
 
 	it('moves a pinned release that is no longer shipped to that implementation’s Latest', () => {
 		assert.equal(normalizeSelectedVersion('zakura-v1.2.0'), LATEST_VERSIONS.zakura)
-		assert.equal(normalizeSelectedVersion('zebra-v7.3.0'), LATEST_VERSIONS.zebra)
+		assert.equal(normalizeSelectedVersion('zebra-v8.0.1'), LATEST_VERSIONS.zebra)
 		assert.equal(normalizeSelectedVersion('zebra-v5.0.0'), LATEST_VERSIONS.zebra)
 	})
 
@@ -71,6 +71,6 @@ describe('schemaForVersion', () => {
 
 	it('rejects a version string that is not selectable', () => {
 		const defaults = DefaultValuesForVersion(resolveVersion(LATEST_VERSIONS.zebra))
-		assert.throws(() => schemaForVersion(LATEST_VERSIONS.zebra).parse({...defaults, version: 'zebra-v7.3.0'}))
+		assert.throws(() => schemaForVersion(LATEST_VERSIONS.zebra).parse({...defaults, version: 'zebra-v8.0.1'}))
 	})
 })
