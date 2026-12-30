@@ -14,14 +14,14 @@ const {nodeBinaryFor} = await import('./paths.ts')
 
 describe('nodeBinaryFor', () => {
 	before(() => {
-		for (const name of ['zebrad', 'zebrad-7.3.0', 'zakurad', 'zakurad-1.11.0']) {
+		for (const name of ['zebrad', 'zebrad-8.0.0', 'zakurad', 'zakurad-1.11.0']) {
 			fs.writeFileSync(path.join(binDir, name), '', {mode: 0o755})
 		}
 	})
 	after(() => fs.rmSync(binDir, {recursive: true, force: true}))
 
 	it('picks the versioned binary when the image ships it', () => {
-		assert.equal(nodeBinaryFor('zebra-v7.3.0'), path.join(binDir, 'zebrad-7.3.0'))
+		assert.equal(nodeBinaryFor('zebra-v8.0.0'), path.join(binDir, 'zebrad-8.0.0'))
 		assert.equal(nodeBinaryFor('zakura-v1.11.0'), path.join(binDir, 'zakurad-1.11.0'))
 	})
 
