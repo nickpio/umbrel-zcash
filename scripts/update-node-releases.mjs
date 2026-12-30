@@ -227,7 +227,7 @@ if (bumps.length) {
 		),
 		...(notes.length ? ['', ...notes.map((n) => `- ${n}`)] : []),
 		'',
-		'Users on **Latest** move to the new release on update; the previous Latest becomes the pinned rollback preset. Anyone pinned to the retired release is moved to that implementation’s Latest.',
+		'Users on **Latest** move to the new release on update; the previous Latest becomes the pinned rollback preset. Anyone pinned to a release no longer shipped (or listed in `WITHDRAWN_PINNED_VERSIONS` in settings.meta.ts) is moved to that implementation’s Latest.',
 		'',
 		'Review the upstream release notes for config or database changes before merging.',
 	].join('\n')

@@ -12,25 +12,31 @@ import {
 	settingsMetadata,
 	schemaForVersion,
 	type NodeImplementation,
+	type SelectedVersion,
 } from '#settings'
 
 const IMPLEMENTATIONS = ['zebra', 'zakura'] as const satisfies readonly NodeImplementation[]
 
 describe('node version choices', () => {
 	for (const impl of IMPLEMENTATIONS) {
-		it(`${impl}: offers Latest plus a pinned preset exactly one release behind`, () => {
+		it(`${impl}: offers Latest plus a pinned preset exactly one release behind when still supported`, () => {
 			const [latest, previous] = NODE_RELEASES[impl]
 			assert.ok(VERSION_CHOICES.includes(LATEST_VERSIONS[impl]))
-			assert.ok(VERSION_CHOICES.includes(previous))
+			const offersPinned = (VERSION_CHOICES as readonly string[]).includes(previous)
+			if (impl === 'zakura') {
+				assert.equal(offersPinned, false, 'withdrawn pinned Zakura is not selectable')
+			} else {
+				assert.ok(offersPinned)
+			}
 			assert.ok(!(VERSION_CHOICES as readonly string[]).includes(latest), 'latest release is only reachable via Latest')
 			assert.equal(resolveVersion(LATEST_VERSIONS[impl]), latest)
-			assert.equal(resolveVersion(previous), previous)
+			if (offersPinned) assert.equal(resolveVersion(previous as SelectedVersion), previous)
 		})
 	}
 
 	it('labels every dropdown entry from the release list', () => {
 		const labels = settingsMetadata.version.options.map((o) => o.label)
-		assert.deepEqual(labels, ['Latest (Zebra 8.0.1)', 'Zebra 7.3.0', 'Latest (Zakura 1.11.0)', 'Zakura 1.10.2'])
+		assert.deepEqual(labels, ['Latest (Zebra 8.0.1)', 'Zebra 8.0.0', 'Latest (Zakura 1.11.0)'])
 	})
 
 	it('defaults to Latest Zebra', () => {
@@ -52,6 +58,10 @@ describe('normalizeSelectedVersion', () => {
 		assert.equal(normalizeSelectedVersion('zakura-v1.2.0'), LATEST_VERSIONS.zakura)
 		assert.equal(normalizeSelectedVersion('zebra-v8.0.1'), LATEST_VERSIONS.zebra)
 		assert.equal(normalizeSelectedVersion('zebra-v5.0.0'), LATEST_VERSIONS.zebra)
+	})
+
+	it('migrates withdrawn pinned presets to that implementation’s Latest', () => {
+		assert.equal(normalizeSelectedVersion('zakura-v1.10.2'), LATEST_VERSIONS.zakura)
 	})
 
 	it('falls back to the default for unknown or missing values', () => {
