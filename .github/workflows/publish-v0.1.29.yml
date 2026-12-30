@@ -1,0 +1,70 @@
+name: Publish v0.1.29 (one-off)
+
+# One-off: PR 41 was merged from a non-automation branch, so Release node update
+# skipped it. This publishes v0.1.29 the same way that workflow would.
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    if: github.head_ref == 'release/v0.1.29-publish'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dcf9e3d5b52b491567b0aa52162f0160bee8ef0a
+          fetch-depth: 0
+
+      - name: Create tag v0.1.29
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TARGET=dcf9e3d5b52b491567b0aa52162f0160bee8ef0a
+          EXISTING=$(git ls-remote origin refs/tags/v0.1.29 | cut -f1)
+          if [ -n "$EXISTING" ]; then
+            echo "Tag exists at $EXISTING"
+            test "$EXISTING" = "$TARGET"
+            exit 0
+          fi
+          gh api -X POST repos/nickpio/umbrel-zcash/git/refs -f ref=refs/tags/v0.1.29 -f sha=$TARGET
+
+      - name: Login to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
+
+      - name: Setup Docker buildx
+        run: docker buildx create --use
+
+      - name: Build and push image
+        id: push
+        run: |
+          docker buildx build \
+            --platform linux/amd64 \
+            --file apps/backend/Dockerfile \
+            --tag ghcr.io/nickpio/umbrel-zcash:v0.1.29 \
+            --metadata-file metadata.json \
+            --push .
+          echo "digest=$(jq -r '."containerimage.digest"' metadata.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          echo "DIGEST=$DIGEST"
+          if gh release view v0.1.29 >/dev/null 2>&1; then
+            echo "Release already exists"
+            gh release view v0.1.29 --json body -q .body
+            exit 0
+          fi
+          gh release create v0.1.29 \
+            --verify-tag \
+            --title "v0.1.29: Safe rollback presets" \
+            --generate-notes \
+            --notes-start-tag v0.1.28 \
+            --notes "$(printf 'Safe rollback presets\n\nNode update: https://github.com/nickpio/umbrel-zcash/pull/41\n\nContainer image: `ghcr.io/nickpio/umbrel-zcash:v0.1.29@%s`\n\nThe previous release of each node remains available as the pinned rollback preset under Settings.' "$DIGEST")"
+          gh release view v0.1.29 --json body -q .body
