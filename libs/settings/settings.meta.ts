@@ -6,12 +6,15 @@ export type NodeImplementation = 'zebra' | 'zakura'
 // entry; the second is offered as a pinned preset so users can roll back one release.
 // The Dockerfile must ship a binary for every entry listed here.
 export const NODE_RELEASES = {
-	zebra: ['zebra-v8.0.1', 'zebra-v7.3.0'],
+	zebra: ['zebra-v8.0.1', 'zebra-v8.0.0'],
 	zakura: ['zakura-v1.11.0', 'zakura-v1.10.2'],
 } as const satisfies Record<NodeImplementation, readonly [string, string]>
 
 export const AVAILABLE_BITCOIN_CORE_VERSIONS = [...NODE_RELEASES.zebra, ...NODE_RELEASES.zakura] as const
 export type BitcoinCoreVersion = (typeof AVAILABLE_BITCOIN_CORE_VERSIONS)[number]
+
+// Pinned releases still bundled for binary compatibility but not offered in Settings.
+const WITHDRAWN_PINNED_VERSIONS = ['zakura-v1.10.2'] as const satisfies readonly BitcoinCoreVersion[]
 
 export const LATEST_VERSIONS = {zebra: 'zebra-latest', zakura: 'zakura-latest'} as const
 
@@ -21,7 +24,9 @@ export const VERSION_CHOICES = [
 	LATEST_VERSIONS.zebra,
 	NODE_RELEASES.zebra[1],
 	LATEST_VERSIONS.zakura,
-	NODE_RELEASES.zakura[1],
+	...([NODE_RELEASES.zakura[1]] as const).filter(
+		(v) => !(WITHDRAWN_PINNED_VERSIONS as readonly string[]).includes(v),
+	),
 ] as const
 export type SelectedVersion = (typeof VERSION_CHOICES)[number]
 
@@ -34,6 +39,11 @@ const LEGACY_VERSIONS: Record<string, SelectedVersion> = {
 
 export function normalizeSelectedVersion(raw: unknown): SelectedVersion {
 	if (typeof raw !== 'string') return DEFAULT_SELECTED_VERSION
+	if ((WITHDRAWN_PINNED_VERSIONS as readonly string[]).includes(raw)) {
+		return implementationForVersion(raw as BitcoinCoreVersion) === 'zakura'
+			? LATEST_VERSIONS.zakura
+			: LATEST_VERSIONS.zebra
+	}
 	if ((VERSION_CHOICES as readonly string[]).includes(raw)) return raw as SelectedVersion
 	if (raw in LEGACY_VERSIONS) return LEGACY_VERSIONS[raw]
 	// A pinned release we no longer ship (or the latest release pinned by name)
@@ -130,7 +140,7 @@ export const settingsMetadata = {
 		description:
 			'Choose which Zcash node to run. Only one chain is kept on disk: switching deletes the other implementation’s chain to free space, then syncs from scratch. The node and lightwalletd restart when you save.',
 		subDescription:
-			'“Latest” follows the newest release bundled with the app. The pinned entries stay one release behind so you can roll back without resyncing.',
+			'“Latest” follows the newest release bundled with the app. Pinned presets are one release behind; rollback may still require a resync depending on the node.',
 		options: VERSION_CHOICES.map((value) => ({value, label: versionOptionLabel(value)})),
 		default: DEFAULT_SELECTED_VERSION,
 	},
