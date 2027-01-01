@@ -1,0 +1,70 @@
+name: Publish v0.1.30 (one-off)
+
+# One-off: PR 44 was merged from a non-automation branch, so Release node update
+# skipped it. This publishes v0.1.30 the same way that workflow would.
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    if: github.head_ref == 'release/v0.1.30-publish'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 940eb893d4735db21edff228f99dc7057e987175
+          fetch-depth: 0
+
+      - name: Create tag v0.1.30
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TARGET=940eb893d4735db21edff228f99dc7057e987175
+          EXISTING=$(git ls-remote origin refs/tags/v0.1.30 | cut -f1)
+          if [ -n "$EXISTING" ]; then
+            echo "Tag exists at $EXISTING"
+            test "$EXISTING" = "$TARGET"
+            exit 0
+          fi
+          gh api -X POST repos/nickpio/umbrel-zcash/git/refs -f ref=refs/tags/v0.1.30 -f sha=$TARGET
+
+      - name: Login to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
+
+      - name: Setup Docker buildx
+        run: docker buildx create --use
+
+      - name: Build and push image
+        id: push
+        run: |
+          docker buildx build \
+            --platform linux/amd64 \
+            --file apps/backend/Dockerfile \
+            --tag ghcr.io/nickpio/umbrel-zcash:v0.1.30 \
+            --metadata-file metadata.json \
+            --push .
+          echo "digest=$(jq -r '."containerimage.digest"' metadata.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          echo "DIGEST=$DIGEST"
+          if gh release view v0.1.30 >/dev/null 2>&1; then
+            echo "Release already exists"
+            gh release view v0.1.30 --json body -q .body
+            exit 0
+          fi
+          gh release create v0.1.30 \
+            --verify-tag \
+            --title "v0.1.30: Bump Zakura to 1.11.1 and fix withdrawn rollback handling" \
+            --generate-notes \
+            --notes-start-tag v0.1.29 \
+            --notes "$(printf 'Bump Zakura to 1.11.1 and fix withdrawn rollback handling\n\nNode update: https://github.com/nickpio/umbrel-zcash/pull/44\n\nContainer image: `ghcr.io/nickpio/umbrel-zcash:v0.1.30@%s`\n\nThe previous Latest release of each node remains available as a pinned rollback preset under Settings when still shipped; withdrawn presets listed in `WITHDRAWN_PINNED_VERSIONS` are not offered.' "$DIGEST")"
+          gh release view v0.1.30 --json body -q .body
