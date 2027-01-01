@@ -2,11 +2,13 @@ import {describe, it} from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+	AVAILABLE_BITCOIN_CORE_VERSIONS,
 	DEFAULT_SELECTED_VERSION,
 	DefaultValuesForVersion,
 	LATEST_VERSIONS,
 	NODE_RELEASES,
 	VERSION_CHOICES,
+	WITHDRAWN_PINNED_VERSIONS,
 	normalizeSelectedVersion,
 	resolveVersion,
 	settingsMetadata,
@@ -23,10 +25,12 @@ describe('node version choices', () => {
 			const [latest, previous] = NODE_RELEASES[impl]
 			assert.ok(VERSION_CHOICES.includes(LATEST_VERSIONS[impl]))
 			const offersPinned = (VERSION_CHOICES as readonly string[]).includes(previous)
-			if (impl === 'zakura') {
-				assert.equal(offersPinned, false, 'withdrawn pinned Zakura is not selectable')
-			} else {
-				assert.ok(offersPinned)
+			assert.ok(offersPinned, `${impl} rollback preset ${previous} is selectable`)
+			for (const withdrawn of WITHDRAWN_PINNED_VERSIONS) {
+				assert.ok(
+					!(VERSION_CHOICES as readonly string[]).includes(withdrawn),
+					`${withdrawn} must not appear in Settings`,
+				)
 			}
 			assert.ok(!(VERSION_CHOICES as readonly string[]).includes(latest), 'latest release is only reachable via Latest')
 			assert.equal(resolveVersion(LATEST_VERSIONS[impl]), latest)
@@ -36,7 +40,12 @@ describe('node version choices', () => {
 
 	it('labels every dropdown entry from the release list', () => {
 		const labels = settingsMetadata.version.options.map((o) => o.label)
-		assert.deepEqual(labels, ['Latest (Zebra 8.0.1)', 'Zebra 8.0.0', 'Latest (Zakura 1.11.0)'])
+		assert.deepEqual(labels, [
+			'Latest (Zebra 8.0.1)',
+			'Zebra 8.0.0',
+			'Latest (Zakura 1.11.1)',
+			'Zakura 1.11.0',
+		])
 	})
 
 	it('defaults to Latest Zebra', () => {
@@ -62,6 +71,17 @@ describe('normalizeSelectedVersion', () => {
 
 	it('migrates withdrawn pinned presets to that implementation’s Latest', () => {
 		assert.equal(normalizeSelectedVersion('zakura-v1.10.2'), LATEST_VERSIONS.zakura)
+	})
+
+	it('keeps withdrawn migrations working after a subsequent node release bump', () => {
+		assert.equal(NODE_RELEASES.zakura[0], 'zakura-v1.11.1')
+		assert.ok(!(NODE_RELEASES.zakura as readonly string[]).includes('zakura-v1.10.2'))
+		for (const withdrawn of WITHDRAWN_PINNED_VERSIONS) {
+			assert.ok(!(AVAILABLE_BITCOIN_CORE_VERSIONS as readonly string[]).includes(withdrawn as never))
+			assert.equal(normalizeSelectedVersion(withdrawn), LATEST_VERSIONS.zakura)
+		}
+		assert.equal(resolveVersion(LATEST_VERSIONS.zakura), 'zakura-v1.11.1')
+		assert.equal(normalizeSelectedVersion('zakura-v1.11.0'), 'zakura-v1.11.0')
 	})
 
 	it('falls back to the default for unknown or missing values', () => {

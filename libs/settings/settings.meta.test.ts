@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 
 import {
 	AVAILABLE_BITCOIN_CORE_VERSIONS,
+	NODE_RELEASES,
+	VERSION_CHOICES,
+	WITHDRAWN_PINNED_VERSIONS,
 	filterMetadataForVersion,
+	normalizeSelectedVersion,
 	settingsMetadata,
 	settingsMetadataForVersion,
 	type VersionedOption,
@@ -57,6 +61,21 @@ describe('filterMetadataForVersion', () => {
 
 		assert.deepEqual(filterMetadataForVersion(options, FIRST)['opt'], base)
 		assert.deepEqual(filterMetadataForVersion(options, SECOND)['opt'], {...base, default: false})
+	})
+})
+
+describe('WITHDRAWN_PINNED_VERSIONS', () => {
+	it('stays valid when entries are no longer bundled in NODE_RELEASES', () => {
+		for (const withdrawn of WITHDRAWN_PINNED_VERSIONS) {
+			assert.ok(!(NODE_RELEASES.zakura as readonly string[]).includes(withdrawn))
+			assert.ok(!(NODE_RELEASES.zebra as readonly string[]).includes(withdrawn))
+			assert.ok(!(AVAILABLE_BITCOIN_CORE_VERSIONS as readonly string[]).includes(withdrawn as never))
+			assert.ok(!(VERSION_CHOICES as readonly string[]).includes(withdrawn as never))
+		}
+	})
+
+	it('migrates saved withdrawn pins to Zakura Latest', () => {
+		assert.equal(normalizeSelectedVersion('zakura-v1.10.2'), 'zakura-latest')
 	})
 })
 

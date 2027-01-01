@@ -101,7 +101,7 @@ jobs:
                   '',
                   `Container image: \`${IMAGE}\``,
                   '',
-                  'The previous release of each node remains available as the pinned rollback preset under Settings.',
+                  'The previous Latest release of each node remains available as a pinned rollback preset under Settings when still shipped; withdrawn presets listed in `WITHDRAWN_PINNED_VERSIONS` are not offered.',
                 ].join('\n'),
                 draft: false,
                 prerelease: false,
