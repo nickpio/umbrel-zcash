@@ -7,14 +7,18 @@ export type NodeImplementation = 'zebra' | 'zakura'
 // The Dockerfile must ship a binary for every entry listed here.
 export const NODE_RELEASES = {
 	zebra: ['zebra-v8.0.1', 'zebra-v8.0.0'],
-	zakura: ['zakura-v1.11.0', 'zakura-v1.10.2'],
+	zakura: ['zakura-v1.11.1', 'zakura-v1.11.0'],
 } as const satisfies Record<NodeImplementation, readonly [string, string]>
 
 export const AVAILABLE_BITCOIN_CORE_VERSIONS = [...NODE_RELEASES.zebra, ...NODE_RELEASES.zakura] as const
 export type BitcoinCoreVersion = (typeof AVAILABLE_BITCOIN_CORE_VERSIONS)[number]
 
-// Pinned releases still bundled for binary compatibility but not offered in Settings.
-const WITHDRAWN_PINNED_VERSIONS = ['zakura-v1.10.2'] as const satisfies readonly BitcoinCoreVersion[]
+// Saved settings ids that are no longer in NODE_RELEASES; migrate to Latest, never offer in Settings.
+export const WITHDRAWN_PINNED_VERSIONS = ['zakura-v1.10.2'] as const
+
+function isWithdrawnPinnedVersion(raw: string): boolean {
+	return (WITHDRAWN_PINNED_VERSIONS as readonly string[]).includes(raw)
+}
 
 export const LATEST_VERSIONS = {zebra: 'zebra-latest', zakura: 'zakura-latest'} as const
 
@@ -24,9 +28,7 @@ export const VERSION_CHOICES = [
 	LATEST_VERSIONS.zebra,
 	NODE_RELEASES.zebra[1],
 	LATEST_VERSIONS.zakura,
-	...([NODE_RELEASES.zakura[1]] as const).filter(
-		(v) => !(WITHDRAWN_PINNED_VERSIONS as readonly string[]).includes(v),
-	),
+	...([NODE_RELEASES.zakura[1]] as const).filter((v) => !isWithdrawnPinnedVersion(v)),
 ] as const
 export type SelectedVersion = (typeof VERSION_CHOICES)[number]
 
@@ -39,10 +41,8 @@ const LEGACY_VERSIONS: Record<string, SelectedVersion> = {
 
 export function normalizeSelectedVersion(raw: unknown): SelectedVersion {
 	if (typeof raw !== 'string') return DEFAULT_SELECTED_VERSION
-	if ((WITHDRAWN_PINNED_VERSIONS as readonly string[]).includes(raw)) {
-		return implementationForVersion(raw as BitcoinCoreVersion) === 'zakura'
-			? LATEST_VERSIONS.zakura
-			: LATEST_VERSIONS.zebra
+	if (isWithdrawnPinnedVersion(raw)) {
+		return raw.startsWith('zakura-') ? LATEST_VERSIONS.zakura : LATEST_VERSIONS.zebra
 	}
 	if ((VERSION_CHOICES as readonly string[]).includes(raw)) return raw as SelectedVersion
 	if (raw in LEGACY_VERSIONS) return LEGACY_VERSIONS[raw]
